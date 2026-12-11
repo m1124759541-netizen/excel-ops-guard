@@ -1,0 +1,684 @@
+meta:
+  batch: 2
+  version: 2
+  updated: 2026-12-04
+  source: ~/.ai-assistant/skills/aiops-data-checkup/references/metrics.md
+  source_title: 26 项指标口径（来自《智能学习交付运营 SOP》）
+  precedence:
+  - config/rules.yaml（业务口径唯一源，最高）
+  - 表内公式的机器判定结果（体验成功等，按基准「以表内机器判为准」）
+  - aiops-data-checkup/references/metrics.md（红黄绿阈值，仅用于判等级）
+  note: '阈值与「口径」是两件事：metrics.md 的红黄绿线用于判断业务好坏（批次 4）， 本项目批次 2/3 只用它的公式定义与适用条件，不做红黄绿判定。
+
+    '
+  coverage: 26 项全部登记；其中 0 项直接进批次 3 断言（批次 3 只做两条最常错的口径重算）
+  role: 本文件是《项目记忆_规范基准.md》的机器可读投影，不是独立事实源。改口径顺序：规范基准 → 本文件 → 参数字典 → 跑断言。AIOPS-050 校验「本文件
+    speed_tiers ↔ 参数字典 标准速度(单元/节)」的一致性，属落地层漂移检测；它抓不到「基准改了、两处都没跟」，那一段靠改基准时的同步动作保证。
+global_filters:
+- id: GF-01
+  rule: 生源归属含「外校」的记录，不计入任何汇报数据
+  applies_to: 全部指标
+  source: 项目规范基准（2026-11-08 定）
+  columns:
+  - 生源归属
+  value_domains:
+    排期与用量流水:
+    - 本校在册
+    - 本校其他
+    - 外校支援(不计费)
+    体验测评记录表:
+    - 本校
+    - 外校支援
+- id: GF-02
+  rule: 二次体验以最近一次体验为准（主记录按最近一次用时、踩坑与机器判定更新，首次记录留痕于备注列）
+  applies_to:
+  - 体验成功率
+  - 体验成交率
+  - 体验覆盖率
+  source: 项目规范基准 / SOP总手册 13.3.2（2026-11-27 裁决对齐）
+  note: 体验表「现场情况与跟单备注」列留痕首次体验记录，主记录以最近一次体验成绩与机器判定为准
+- id: GF-03
+  rule: 体验成功率分母只算已到访；待体验不计入分母
+  applies_to:
+  - 体验成功率
+  source: 项目规范基准 / 汇报口径
+- id: GF-04
+  rule: 公式缓存缺失时 data_only 读到 None，须按明细逐笔重算，不得引用表内文字汇总、不得当 0
+  applies_to: 全部指标
+  source: 项目规范基准
+conflicts:
+- id: C-01
+  topic: 成交率的分母
+  status: resolved
+  decision: 成交人数 ÷ 体验成功人数
+  decided_note: 2026-11-20 裁决。「项目规范基准·汇报口径」早有明文，体验表横幅 41.7% = 10 ÷ 24 亦吻合；metrics.md 第 9 项的「÷体验人数」不采纳（该口径算出 30.3%，与横幅不符）。AIOPS-110 已据此实际校验成交率横幅，不再跳过。
+  variants:
+  - source: 项目规范基准 / 汇报口径；体验表横幅「成交率(成交÷成功)」
+    formula: 成交人数 ÷ 体验成功人数
+    evidence: 横幅 32.0% = 8 ÷ 25（成交 8 / 成功 25），与基准一致
+  - source: metrics.md 第 9 项「体验成交率」
+    formula: 学习成交人数 ÷ 体验人数 × 100%
+    evidence: 若按此口径，8 ÷ 32 = 25.0%，与横幅 32.0% 不符
+  impact: 决定 AIOPS-110 是否校验成交率横幅；当前断言只校验分子分母自洽，不判哪个分母正确
+  decision_needed: 以「体验成功人数」还是「体验人数」为分母
+- id: C-02
+  topic: 体验成功的判定条件
+  status: resolved
+  resolved: 2026-11-27
+  resolved_by: 示例人员32（用户）
+  decision: 统一为二维判定：用时 ≤14 分且踩坑 ≤2，或 ≤18 分且踩坑 = 0。废除《课程包与体验参数表》I 列按课程包分档的旧描述并已同步修订，AIOPS-047 持续按此规则重算校验。
+  variants:
+  - source: 项目规范基准（业务口径）
+    formula: 用时 ≤14 分且踩坑 ≤2，或 ≤18 分且踩坑 = 0
+    note: 二维判定；「踩坑」不是「踩坑」；以表内机器判为准，档案手工勾常不一致需复核
+  - source: 体验测评记录表 / 课程包与体验参数表「SOP体验成功条件」（已修订）
+    formula: 按课程包分档——A / A+ / B1 为踩坑 ≤2 即成功；B2 / L2 必须踩坑 = 0；B+ 一律判失败
+    note: 历史遗留文案，已统一替换为二维判定
+  - source: metrics.md 第 8 项
+    formula: 完成基础测评量检测 + 标准教学七环节标准流程，并调动增强成员意愿
+    note: 流程性描述，非可计算判准
+- id: C-03
+  topic: 预估课时公式
+  status: resolved
+  resolved: 2026-11-27
+  resolved_by: 示例人员32（用户）
+  decision: 以「总节数 = ceil(单元数 ÷ 每节单元数) + 阶段巩固课（2–4 节）」为唯一标准口径；旧 metrics.md 第 12 项规划估算口径不再采纳，AIOPS-100 持续校验。
+  variants:
+  - source: 项目规范基准 / 体验表「谈单预估课时公式口径」
+    formula: 总节数 = ceil(单元数 ÷ 每节单元数) + 阶段巩固课（2–4 节）
+    note: 成交前只报区间；报名后按初始正确率定 2/3/4；每节单元数由体验用时档决定
+  - source: metrics.md 第 12 项「结课日期」
+    formula: (课程包知识单元总数 ÷ 预估背诵量) + 2 = 预估上课所需次数
+    note: 无向上取整、复习固定 +2，已废弃
+- id: C-04
+  topic: 体验用时档位与每节单元数的边界归属
+  status: resolved
+  resolved: 2026-11-27
+  resolved_by: 示例人员32（用户）
+  decision: 确认为「上界包含」：(0,10]→224、(10,12]→196、(12,14]→168、(14,16]→140、>16→112 单元/节（16~18 分与 >18 分均按 112 单元/节兜底）。《规范基准》与《课程包与体验参数表》已改严密闭区间，AIOPS-101 升级为 ERROR。
+  note: '按 32 行实测及体验表 U 列公式均与上界包含完全一致：例：用时 14 → 168（r11/r12）；用时 16 → 140（r8）；用时 17 → 112（r9）。'
+- id: C-05
+  topic: 预排未来日期是否允许
+  status: resolved
+  registered: 2026-11-19
+  resolved: 2026-11-19
+  resolved_by: 示例人员32（用户）
+  decision: 按对象统一为「预约类日期允许未来」：体验日期、开始上课日上限 = 今天 + 60 天。 ≤ 今天不报；(今天, 今天+60] 只报 INFO（属待到访预约
+    / 预排开课，不计错误）； > 今天+60 报 ERROR（多半是年份写错）。流水日期原已按 [2026-01-01, 今天+60] 执行。
+  code: 'schema_checks.check_booking_date() 统一处理；体验与跟单中枢·体验日期、 成员交付台账·开始上课日两处调用点已切换。
+
+    '
+  variants:
+  - source: schema_checks.AIOPS-060（现行断言）
+    formula: 开始上课日 / 体验日期 必须 ≤ 今天
+    evidence: 2026-11-19 体验表行39「📅 待体验」、体验日期 2026-11-22 被判 ERROR
+  - source: 表结构与业务现状
+    formula: 流水日期允许 [2026-01-01, 今天+60]；在读表有「预排未上(h)」列；体验表「待到访预约」本质就是未来日期
+    evidence: 同表既有预排字段与待到访横幅，说明预排是常态而非异常
+  impact: 合法预排每期都会被判 ERROR，形成长期假阳性，削弱阻断机制可信度
+  decision_needed: 是否按对象拆开——预约/预排允许 今天+60（WARN 提示），已开课记录必须 ≤ 今天；或在读表增设「是否已开课」列区分
+- id: C-06
+  topic: 「踩坑数」列的语义
+  status: resolved
+  registered: 2026-11-19
+  resolved: 2026-11-27
+  resolved_by: 示例人员32（用户）
+  decision: 确认该列实际记录的是「踩坑数」，已将《体验与跟单中枢》Q6 表头更名为「踩坑数\n(填)」，并在 schema_checks / logic_checks 中同步以「踩坑数」为主（兼容历史周度报告包旧列名「踩坑数」）。
+  variants:
+  - source: 项目规范基准
+    formula: 体验成功按「踩坑」判定（用时 ≤14 且踩坑 ≤2，或 ≤18 且踩坑 = 0），并明确「是踩坑不是踩坑」
+  - source: 体验表旧列名（已更名）
+    formula: 原列名为「踩坑数」，现统一改为「踩坑数」，校验域 0–14
+rules:
+- id: M-01
+  name: 知识单元业绩占比
+  part: 项目整体经营
+  formula: 知识单元业绩 ÷ 分部总业绩 × 100%
+  conditions:
+  - when: 开业一年内
+    risk_below: 30
+    pass:
+    - 30
+    - 40
+  - when: 开业一年外
+    risk_below: 20
+    pass:
+    - 20
+    - 30
+    excellent: 50
+  status: unavailable
+  data_need: 分部总业绩（财务口径）
+  batch3: false
+- id: M-02
+  name: 学习利润率
+  part: 项目整体经营
+  formula: 学习利润 ÷ 学习营收 × 100%
+  conditions:
+  - when: 开业一年以上
+    risk_below: 30
+    pass: 30
+    excellent: 50
+  status: unavailable
+  data_need: 学习利润与营收
+  batch3: false
+- id: M-03
+  name: 大实训教练增设标准
+  part: 项目整体经营
+  formula: 按年学习业绩体量配置人力
+  conditions:
+  - when: <200W
+    config: 1 主讲导师
+  - when: 200–300W
+    config: 1 主讲导师 + 1 大实训教练
+  - when: '>300W'
+    config: 考虑双主讲导师
+  - when: 年度集中营日均未结课上课成员数 >15
+    config: 可考虑引进大实训教练
+  status: unavailable
+  data_need: 年业绩体量
+  batch3: false
+- id: M-04
+  name: 实训教练缺口量
+  part: 项目整体经营
+  formula: '知识单元未结课上课人数 : 实训教练人数'
+  conditions:
+  - level: 底线
+    value: '2 : 1'
+  - level: 合格
+    value: '1.5 : 1'
+  - level: 优秀
+    value: '1 : 1'
+  status: partial
+  data_need: 在岗实训教练人数（实训导师管理台账可取）
+  batch3: false
+- id: M-05
+  name: 面试转化率
+  part: 项目整体经营
+  formula: 参加实训教练培训人数 ÷ 面试总人数 × 100%
+  conditions:
+  - when: 小初课程包
+    require: 发音标准 + 基础测评量 4K 以上
+  - when: 高阶档课程包
+    require: 发音标准 + 基础测评量 6K 以上
+  - when: 雅思托福
+    require: 发音优秀 + 基础测评量 8K 以上
+  status: partial
+  data_need: 面试/培训漏斗人数
+  batch3: false
+- id: M-06
+  name: 培训转化率
+  part: 项目整体经营
+  formula: 成功上岗实训教练人数 ÷ 参加培训总人数 × 100%
+  conditions:
+  - when: 常规 4 人以上时
+    risk_below: 75
+    pass_above: 75
+  status: partial
+  data_need: 上岗人数
+  batch3: false
+- id: M-07
+  name: 体验覆盖率
+  part: 招生转化
+  formula: 咨询端 知识单元体验人数 ÷ 上访人数；教务端 在册体验知识单元课人数 ÷ 在册成员总数
+  conditions:
+  - when: 咨询端
+    risk_below: 70
+    pass: 70
+    excellent: 90
+  - when: 教务端·新签(转介绍)
+    risk_below: 70
+    pass: 70
+    excellent: 90
+  - when: 教务端·在册
+    risk_below: 90
+    pass: 90
+    excellent: 100
+  status: unavailable
+  data_need: 上访人数 / 在册成员总数
+  batch3: false
+- id: M-08
+  name: 体验成功率
+  part: 招生转化
+  formula: 体验成功人数 ÷ 体验人数 × 100%
+  conditions:
+  - level: 风险
+    below: 90
+  - level: 合格
+    at: 90
+  - level: 优秀
+    at: 95
+  status: ready
+  data_need: 体验表「SOP体验成功」机器判 + 已到访场次
+  batch3: true
+  see_also:
+  - C-02
+  - GF-02
+  - GF-03
+  caution: metrics.md 的分母写「体验人数」，基准要求「只算已到访」；断言按基准校验分母
+- id: M-09
+  name: 体验成交率
+  part: 招生转化
+  formula: 学习成交人数 ÷ 体验成功人数 × 100%
+  conditions:
+  - level: 风险
+    below: 50
+  - level: 及格
+    at: 50
+  - level: 优秀
+    at: 70
+  status: ready
+  data_need: 体验表「是否成交」「SOP体验成功」「生源归属」
+  batch3: true
+  see_also:
+  - C-01
+  - GF-01
+  caution: 对齐规范基准与 C-01（成交人数 ÷ 体验成功人数，剔除外校支援），纳入 AIOPS-130 非阻断健康度巡检
+- id: M-10
+  name: 预估背诵量/次
+  part: 教学交付
+  formula: 体验用时 → 每节(4h)预估背诵量
+  conditions:
+  - tier: ≤ 10 分钟
+    words_per_lesson: 224
+  - tier: 10~12 分钟
+    words_per_lesson: 196
+  - tier: 12~14 分钟
+    words_per_lesson: 168
+  - tier: 14~16 分钟
+    words_per_lesson: 140
+  - tier: 16~18 分钟
+    words_per_lesson: 112
+  - tier: '> 18 分钟'
+    words_per_lesson: 112
+    note: 兜底
+  status: ready
+  batch3: true
+  see_also:
+  - C-04
+  source_note: 与课程包推荐逻辑总表一致（2026-10-20 已核对）
+- id: M-11
+  name: 上课频次
+  part: 教学交付
+  formula: 规划时给区间，不给精确数值
+  conditions:
+  - when: 常规月份
+    standard: 每周 1–2 次
+  - when: 年度集中营
+    standard: 每周 5 次以上
+  status: partial
+  batch3: true
+- id: M-12
+  name: 结课日期
+  part: 教学交付
+  formula: ceil(课程包知识单元总数 ÷ 预估背诵量) + 2–4 节阶段巩固课，再按日历推算
+  status: partial
+  batch3: true
+  see_also:
+  - C-03
+  caution: 已对齐规范基准、总手册 13.4.3 与 C-03 裁决
+- id: M-13
+  name: 实际背诵速度
+  part: 教学交付
+  formula: 单元/节
+  conditions:
+  - level: 基础线
+    at: 168
+  - level: 标准
+    at: 196
+  - level: 优秀
+    at: 224
+  - level: 卓越
+    at: 252
+  status: ready
+  batch3: true
+  note: 低于 168 必须调课程包降难度
+- id: M-14
+  name: 学习上课系数(单生)
+  part: 教学交付
+  formula: 单个未结课成员当月上课次数
+  conditions:
+  - when: 常规月份
+    buckets:
+    - n: 0
+      level: 危险
+    - n: 1
+      level: 意义不大
+    - n: 2–3
+      level: 一般
+    - n: ≥4
+      level: 好
+  - when: 年度集中营
+    buckets:
+    - n: ≤4
+      level: 容易变成古董
+    - n: ≥8
+      level: 底线
+    - n: '>10'
+      level: 优秀
+  status: ready
+  batch3: true
+- id: M-15
+  name: 学后检测正确率
+  part: 教学交付
+  formula: 百分比
+  conditions:
+  - level: 风险
+    below: 85
+  - level: 底线
+    at: 85
+  - level: 优秀
+    at: 100
+  status: ready
+  batch3: true
+- id: M-16
+  name: 复习正确率
+  part: 教学交付
+  formula: 百分比
+  conditions:
+  - level: 需干预
+    below: 85
+  - level: 正常值
+    at: 85
+  status: ready
+  batch3: true
+- id: M-17
+  name: 周复习复盘次数
+  part: 教学交付
+  formula: 次数/周
+  source_pointer: config/rules.yaml（业务口径 · 成员类型 / 自动复盘任务与频次规范）
+  conditions:
+  - when: 每日跟练成员
+    floor: 5
+    excellent: 7
+  - when: 周末集中生
+    floor: 1
+    excellent: 3
+  status: ready
+  batch3: true
+  note: 本项保留 SOP 通用底线（3 次不复习打电话，5 次不复习开决策人会）；未开课与在册（已结课）不计入在读周复盘不达标统计，其中在册（已结课）按周统计复盘周数据；现行分类型（在读每日跟练/周假/半月假/月假/已结课在册/本校其他/外校支援）应复盘与抓取口径以规范基准为准
+- id: M-18
+  name: 全员上课系数
+  part: 教学交付
+  formula: 全体未结课成员上课次数之和 ÷ 在册总人数(未结课)
+  conditions:
+  - level: 判准
+    same_as: M-14
+  status: ready
+  batch3: true
+- id: M-19
+  name: 学习上课率(排期率)
+  part: 教学交付
+  formula: 本月未结课上课人数 ÷ (月初未结课人数 + 本月新签人数) × 100%
+  conditions:
+  - level: 风险
+    below: 80
+  - level: 底线
+    at: 80
+  - level: 优秀
+    at: 90
+  status: partial
+  batch3: true
+- id: M-20
+  name: 结课率
+  part: 教学交付
+  formula: 当期结课金额 ÷ (当期结课金额 + 剩余库存) × 100%
+  conditions:
+  - level: 风险
+    below: 60
+  - level: 及格
+    at: 60
+  - level: 优秀
+    at: 80
+  status: unavailable
+  data_need: 结课金额与库存金额
+  batch3: false
+  note: 统计节点为暑假/寒假/全年
+- id: M-21
+  name: 结课周期
+  part: 教学交付
+  formula: 首课到结课的月数
+  conditions:
+  - range: 0–3 个月
+    level: 正常
+  - range: 3–6 个月
+    level: 危险需把控
+  - range: '>6 个月'
+    level: 问题成员
+  status: ready
+  batch3: true
+- id: M-22
+  name: 结课时长(结课天数)
+  part: 教学交付
+  formula: 首课到结课的上课天数
+  conditions:
+  - unit: 1 天 = 2 次课
+  - level: 优秀线
+    source: 各课程包标准工期天数（aiops-client-outreach 查表）
+  status: partial
+  batch3: true
+- id: M-23
+  name: 提分率
+  part: 阶段复盘运营
+  formula: 上课前大考 vs 结课后大考对比
+  conditions:
+  - level: 参考
+    value: 平均提分 29.75 分
+  status: unavailable
+  data_need: 大考成绩
+  batch3: false
+- id: M-24
+  name: 阶段复盘覆盖率
+  part: 阶段复盘运营
+  formula: 百分比
+  conditions:
+  - level: 风险
+    below: 70
+  - level: 正常
+    at: 70
+  status: partial
+  batch3: true
+- id: M-25
+  name: 阶段复盘正确率(双向互测)
+  part: 阶段复盘运营
+  formula: 百分比
+  conditions:
+  - level: 风险
+    below: 80
+  - level: 正常
+    above: 80
+  - level: 优秀
+    at: 95
+  status: partial
+  batch3: true
+- id: M-26
+  name: 阶段复盘出勤率
+  part: 阶段复盘运营
+  formula: 单个成员阶段复盘课程出勤情况
+  conditions: []
+  status: partial
+  batch3: true
+  note: metrics.md 未给数值阈值，不外推；按流水实出勤/预排统计曝光
+logic_assertions:
+  speed_tiers:
+    boundary: inclusive_upper
+    fallback_words_per_lesson: 112
+    tiers:
+    - max_min: 10
+      words_per_lesson: 224
+      label: ≤10 分钟
+    - max_min: 12
+      words_per_lesson: 196
+      label: (10, 12] 分钟
+    - max_min: 14
+      words_per_lesson: 168
+      label: (12, 14] 分钟
+    - max_min: 16
+      words_per_lesson: 140
+      label: (14, 16] 分钟
+    - max_min: 18
+      words_per_lesson: 112
+      label: (16, 18] 分钟
+  lesson_formula:
+    expression: ceil(课程包总单元数 ÷ 每节单元数) + [2, 4]
+    review_min: 2
+    review_max: 4
+    note: 成交前只报区间，不报单一数值；报名后按初始正确率定 2/3/4
+  golden_standard:
+    id: GS-10M
+    period: 2026-10
+    source: 体验测评记录表 / 体验与跟单中枢 横幅「10月体验/成功/成交」
+    values:
+      experience: 17
+      success: 13
+      signed: 4
+    verified_on: 2026-11-13
+    limitation: 表内已核对汇总，非独立第三方审计；只用于验证重算逻辑，不作为对外口径依据
+  assertions:
+  - code: AIOPS-100
+    name: 课时公式重算比对
+    level: ERROR
+    rule: ceil(单元数÷每节单元数)+2~4 应等于「SOP预估节数」区间
+  - code: AIOPS-101
+    name: 每节单元数与体验用时档位一致性
+    level: ERROR
+    rule: 按 speed_tiers 上界包含映射（C-04 已于 2026-11-27 裁决）
+  - code: AIOPS-110
+    name: 体验成功率/成交率横幅与明细对账
+    level: ERROR
+    rule: 分母只算已到访，成功取表内机器判，see_also C-01
+  - code: AIOPS-120
+    name: 10 月金标准复核
+    level: ERROR
+    rule: 按所属年月重算 10 月三项，与 GS-10M 比对
+  rate_hour_yuan: 15.0
+  rate_hour_note: 实训教练导师酬金单价（元/h）；调价改这里，schema_checks 运行时读取
+  word_books:
+    _source: 《智能学习交付SOP实战速查手册 v3.0》2.1 课程包属性与原价总表（定稿单元数 / 内部标准工期天数 / 标准原价）
+    _note: 机器可读投影；参数字典 K 列与 Q 列由 AIOPS-046 反向核对本表 —— 本表是尺子，参数字典是数据
+    A:
+      words: 820
+      days: 4
+      price: 7800
+    A+:
+      words: 600
+      days: 2
+      price: 6300
+    B1:
+      words: 1107
+      days: 5
+      price: 8800
+    B2:
+      words: 877
+      days: 3
+      price: 8300
+    L2:
+      words: 1195
+      days: 4
+      price: 9300
+    B+:
+      words: 800
+      days: 3
+      price: 7800
+    BG:
+      words: 600
+      days: 4
+      price: 0
+    C1:
+      words: 2523
+      days: 9
+      price: 15100
+    C2:
+      words: 1028
+      days: 5
+      price: 8300
+    CQ:
+      words: 1740
+      days: 6
+      price: 13800
+    C+:
+      words: 1196
+      days: 4
+      price: 9300
+    CG1:
+      words: 400
+      days: 3
+      price: 0
+    CG2:
+      words: 400
+      days: 3
+      price: 0
+cross_assertions:
+  scope: 周度报告（11 月起新结构） ↔ 体验测评记录表 ↔ 排期与用量流水
+  period_policy: 只比对已结束的周期：周结束日 < 今天、月结束日 < 今天。进行中的周期一律跳过， 避免把「本周还没过完」判成暴跌（这是环比最容易出的假阳性）。
+  source_pointer: config/rules.yaml（业务口径 · 成员类型 / 汇报口径）
+  filter: 本校在册 + 未结课的本校其他成员（已入《成员交付台账》）均计入周度报告在读人头与课时（仅剔除外校支援与已结课阶段复盘）；本校其他成员不进《复盘追踪》且不计用量核算
+  assertions:
+  - code: AIOPS-200
+    name: 周度报告体验场次/成功数 vs 体验表
+    level: ERROR
+    rule: 解析周度报告表头「第N周(MM/DD-MM/DD)」得到周区间，逐周逐分部比对「已完课体验」「体验成功数」；「预约上访数」因表内无到场字段、无法区分爽约，只报
+      WARN
+    matched: 首次实跑即命中 1 条历史残留异常记录（周度报告 华南分部 W2 多算 1 场 1 成功）
+  - code: AIOPS-201
+    name: 周度报告逐生逐周课时 vs 排期流水
+    level: ERROR
+    rule: 仅以《成员交付台账》为唯一在册名单来源（不再读取《历史遗留成员台账》），按「成员 × 周」汇总流水课时（日期 < 今天）与周度报告模块三逐生课时及分部汇总比对，容差 0.01h
+  - code: AIOPS-202
+    name: 周度报告用量核算 vs 封顶计耗×单价
+    level: WARN
+    rule: 仅统计《成员交付台账》「本校在册」且非模块三B/C（本校其他/阶段复盘不计耗）成员，结合流水月初前累计已耗按《实训单价核算表》标准工期总时100%逐周封顶，与周度报告用量核算行比对（无缓存跳过留 INFO，容差 0.5 元）
+  - code: AIOPS-203
+    name: 周度报告总览 vs 分分部跨页汇总
+    level: ERROR
+    rule: 核对当月全校周度报告总览（如 11月/12月全校周度报告总览）新签、实收、用量核算、体验、在读、排期人数/总时长在 W1~W5 各周均等于《华东区域简报》+《华南区域简报》
+  - code: AIOPS-204
+    name: 周度报告累计新签 vs 体验表当月成交
+    level: WARN
+    rule: 比对周度报告全校累计新签总人数与《体验与跟单中枢》当月体验且已成交人数，排查跨月成交或漏勾标记
+  - code: AIOPS-205
+    name: 周度报告最新周在读基数 vs 成员交付台账
+    level: WARN
+    rule: 按《成员交付台账》当前未结课且已开课人数（本校在册 + 本校其他未结课），与周度报告最新周「学习未结课在读总人数」比对
+  - code: AIOPS-044
+    name: 跨三表课程包与实付源头闭环
+    level: ERROR/WARN
+    rule: 核对《体验测评记录表·课程包与体验参数表》单课程包单元数/原价等于 rules.yaml word_books，以及《实训单价核算表》分部/课程包/实付金额等于《成员交付台账》与《成员档案与成绩库》
+  - code: AIOPS-210
+    name: 环比异动（周）
+    level: WARN
+    rule: 仅连续两个已结束周；上周 ≥3 且本周 ≤ 上周 50% 判「腰斩」，本周归零判「断档」；上周 <3 的小样本不判
+  - code: AIOPS-211
+    name: 环比异动（月）
+    level: WARN
+    rule: 仅两个已结束月份；体验场次或课时环比跌幅 ≥50% 告警，上月 <10 不判
+judgment_rules:
+  _about: 判定类口径的机器表达。此前这三条只存在于表内 Excel 公式里，改公式无任何独立物可发现（2026-11-20 实证：把 11 月体验判定 <=14
+    改 <=20，判定层静默）。现由 AIOPS-047/048/049 用本段参数重算并比对表内结果。
+  experience_success:
+    source: 项目规范基准 / SOP 体验判定；踩坑不是踩坑
+    fast:
+      max_min: 14
+      max_wrong: 2
+    slow:
+      max_min: 18
+      max_wrong: 0
+    pending_when: 用时或踩坑为空
+    expect_true: ✅ 是
+    expect_false: ❌ 否
+    expect_pending: 📅 待体验
+    assertion: AIOPS-047
+  completion:
+    source: 项目规范基准 + 2026-11-20 三态定案
+    rule: 剩余新课<=0 时：结课确认=是 → 已结课；=否 → 待结课；留空 → 已耗课时(已上新课+已上复习) >= 标准工期天数×8 则已结课，否则待结课
+    manual_yes: 是
+    manual_no: 否
+    expect_graduated: 已结课
+    expect_pending: 待结课
+    assertion: AIOPS-048
+  cost_per_hour:
+    source: 项目规范基准：实训用量与业绩独立；标准工期进度超 100% 不再计用量核算
+    rule: 每小时用量核算 = 实付金额 ÷ (内部标准工期天数 × 8)；已耗课时封顶于标准工期课时
+    hours_per_day: 8
+    cap_at_100pct: true
+    tolerance_yuan: 0.5
+    assertion: AIOPS-049

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+~$*
+engine/报告/
+!samples/**/*.xlsx
+!samples/clean/*.xlsx
+!samples/broken/*.xlsx
