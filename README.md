@@ -12,11 +12,11 @@
 
 ```mermaid
 flowchart LR
-  A["核心 Excel 台账<br/>(只读加载)"] --> B["loader.py<br/>表头动态定位 + 缓存检测"]
-  C["config/rules.yaml<br/>声明式口径唯一源"] --> D["schema / logic / cross / deliverable<br/>6 层断言引擎"]
+  A["核心 Excel 台账 (只读加载)"] --> B["loader.py 表头定位与缓存检测"]
+  C["config/rules.yaml 声明式口径"] --> D["6 层断言引擎 (schema/logic/cross)"]
   B --> D
-  D -->|ERROR = 0| E["退出码 0 · 放行周度报告打包"]
-  D -->|ERROR > 0| F["退出码 1 · 阻断并输出诊断报告"]
+  D -->|"通过 (0 错误)"| E["退出码 0 · 放行周报打包"]
+  D -->|"阻断 (有错误)"| F["退出码 1 · 阻断并输出诊断报告"]
 ```
 
 ## 6 层校验架构
